@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Rabbit Clock · Project Tracker | STM32F411 Discovery</title>
+    <style>
+        /* -------------------- DARK THEME (refined) -------------------- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* modern dark palette */
+        :root {
+            --bg-base: #0a0c12;
+            --bg-surface: #11141c;
+            --bg-elevated: #181e28;
+            --border-subtle: #2a2f3c;
+            --border-medium: #373e4e;
+            --text-primary: #edeff4;
+            --text-secondary: #b9c0d0;
+            --text-tertiary: #79819a;
+            --accent-green: #2ccf8b;
+            --accent-green-soft: #1f8b60;
+            --accent-blue: #4f9eff;
+            --accent-orange: #f29d52;
+            --accent-purple: #b77eff;
+            --accent-red: #ff6b6b;
+            --warning-light: #ffb347;
+            --info-light: #6cc3ff;
+            --card-radius: 16px;
+            --inner-radius: 12px;
+        }
+
+        body {
+            background: var(--bg-base);
+            font-family: system-ui, 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+            padding: 1.5rem 1rem;
+            color: var(--text-primary);
+        }
+
+        .wrap {
+            max-width: 820px;
+            margin: 0 auto;
+        }
+
+        h2.sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0,0,0,0);
+        }
+
+        /* summary cards - glassy dark */
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 2rem;
+        }
+
+        .stat {
+            background: var(--bg-surface);
+            border-radius: var(--card-radius);
+            padding: 14px 8px;
+            text-align: center;
+            border: 1px solid var(--border-subtle);
+            backdrop-filter: blur(2px);
+            transition: transform 0.1s ease, border-color 0.2s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat:hover {
+            border-color: var(--accent-green);
+        }
+
+        .stat-num {
+            font-size: 28px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #ffffff, #b9c0d0);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .stat-lbl {
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-tertiary);
+            margin-top: 6px;
+        }
+
+        /* phase container */
+        .phase {
+            margin-bottom: 1.25rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--card-radius);
+            overflow: hidden;
+            transition: box-shadow 0.2s;
+        }
+
+        .phase-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            cursor: pointer;
+            user-select: none;
+            background: var(--bg-elevated);
+            border-bottom: 1px solid transparent;
+            transition: background 0.2s, border-color 0.1s;
+        }
+
+        .phase-header:hover {
+            background: #1e2532;
+            border-bottom-color: var(--border-medium);
+        }
+
+        .phase-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 40px;
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(2px);
+            white-space: nowrap;
+            color: #d9e2ff;
+            letter-spacing: 0.3px;
+        }
+
+        .phase-title {
+            font-size: 14px;
+            font-weight: 550;
+            color: var(--text-primary);
+            flex: 1;
+        }
+
+        .phase-progress {
+            font-size: 12px;
+            font-weight: 500;
+            background: #1a1f2a;
+            padding: 4px 10px;
+            border-radius: 40px;
+            color: var(--text-secondary);
+            font-family: monospace;
+        }
+
+        .phase-arrow {
+            font-size: 10px;
+            color: var(--text-tertiary);
+            transition: transform 0.2s ease;
+        }
+
+        .phase-arrow.open {
+            transform: rotate(90deg);
+            color: var(--accent-green);
+        }
+
+        /* tasks container */
+        .tasks {
+            padding: 8px 0 12px;
+            display: none;
+            background: var(--bg-surface);
+        }
+
+        .tasks.open {
+            display: block;
+        }
+
+        .task-group {
+            padding: 8px 18px 4px;
+        }
+
+        .task-group-label {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--accent-blue);
+            padding: 10px 0 6px;
+            border-top: 1px solid var(--border-subtle);
+            margin-top: 6px;
+        }
+
+        .task-group:first-child .task-group-label {
+            border-top: none;
+            margin-top: 0;
+            padding-top: 6px;
+        }
+
+        /* task row */
+        .task {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 6px 0;
+            cursor: pointer;
+            transition: background 0.1s;
+            border-radius: 8px;
+        }
+
+        .task:hover {
+            background: rgba(255,255,255,0.02);
+        }
+
+        .task input[type="checkbox"] {
+            margin-top: 3px;
+            flex-shrink: 0;
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-green);
+            border-radius: 4px;
+        }
+
+        .task-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.45;
+            transition: color 0.15s;
+            font-weight: 450;
+        }
+
+        .task-label.done {
+            text-decoration: line-through;
+            color: var(--text-tertiary);
+        }
+
+        .task-note {
+            font-size: 11px;
+            color: #6b7c9e;
+            margin-left: 28px;
+            padding-bottom: 3px;
+            line-height: 1.4;
+            border-left: 2px solid var(--border-subtle);
+            padding-left: 10px;
+            margin-top: -2px;
+        }
+
+        .warn {
+            color: var(--warning-light) !important;
+        }
+        .info {
+            color: var(--info-light) !important;
+        }
+
+        /* progress bar under phase header */
+        .progress-bar-wrap {
+            height: 3px;
+            background: #232833;
+            margin: 0 14px 8px 14px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-green), #6fe3b0);
+            width: 0%;
+            transition: width 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            border-radius: 4px;
+        }
+
+        /* subtle scroll + fine details */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-base);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2c3343;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-green-soft);
+        }
+
+        @media (max-width: 540px) {
+            .summary {
+                gap: 8px;
+            }
+            .stat-num {
+                font-size: 22px;
+            }
+            .phase-header {
+                padding: 10px 12px;
+                gap: 8px;
+            }
+            .task-group {
+                padding: 6px 12px;
+            }
+            .task-label {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h2 class="sr-only">Rabbit Clock project checklist — interactive task tracker for STM32F411 Discovery board</h2>
+
+    <div class="summary" id="summary">
+        <div class="stat"><div class="stat-num" id="s-done">0</div><div class="stat-lbl">Completed</div></div>
+        <div class="stat"><div class="stat-num" id="s-total">0</div><div class="stat-lbl">Total tasks</div></div>
+        <div class="stat"><div class="stat-num" id="s-phase">0</div><div class="stat-lbl">Phases done</div></div>
+        <div class="stat"><div class="stat-num" id="s-pct">0%</div><div class="stat-lbl">Progress</div></div>
+    </div>
+
+    <div id="phases"></div>
+</div>
+
+<script>
+    // --------------------------------------------- DATA (full checklist)
+    const DATA = [
+        {
+            id:'p0', label:'Phase 0 — Environment setup', color:'#B77EFF', bg:'#2A1F4A', tc:'#D9C9FF',
+            groups:[
+                {label:'Install software', tasks:[
+                    {t:'Install STM32CubeIDE (latest from st.com)', n:'Download at st.com/stm32cubeide'},
+                    {t:'Install STM32CubeProgrammer', n:'Use for standalone flashing if needed'},
+                    {t:'Install ST-LINK V2 driver (if Windows not detecting)'},
+                    {t:'Open STM32CubeIDE → choose workspace'},
+                ]},
+                {label:'Create project', tasks:[
+                    {t:'New Project → Board Selector → type "32F411E-DISCO"', n:'Select exact board, not bare chip'},
+                    {t:'Select STM32CubeF4 firmware package when prompted'},
+                    {t:'Name project (e.g., RabbitClock)'},
+                    {t:'Open .ioc file for config'},
+                ]},
+                {label:'Clock config (.ioc)', tasks:[
+                    {t:'RCC → HSE = Crystal/Ceramic Resonator'},
+                    {t:'Clock Configuration tab → PLL Source = HSE'},
+                    {t:'Set SYSCLK = 100MHz', n:'Drag slider or type 100 into HCLK field'},
+                    {t:'Verify all cells are blue, no red warnings'},
+                    {t:'APB1 Prescaler = /2 (50MHz), APB2 = /1 (100MHz)'},
+                ]},
+                {label:'Board verification', tasks:[
+                    {t:'Connect board via USB Mini-B (CN1 — ST-LINK port)', n:'Not CN5 OTG port'},
+                    {t:'Device Manager / lsusb confirms ST-LINK detected'},
+                    {t:'Confirm ST-LINK firmware up to date (STM32CubeIDE notifies)'},
+                ]},
+            ]
+        },
+        {
+            id:'p1', label:'Phase 1 — LED blink & GPIO', color:'#2CCF8B', bg:'#10382A', tc:'#A1F0CF',
+            groups:[
+                {label:'GPIO config (.ioc)', tasks:[
+                    {t:'PD12 → GPIO_Output (green LED)', n:'Label: LED_GREEN'},
+                    {t:'PD13 → GPIO_Output (orange LED)', n:'Label: LED_ORANGE'},
+                    {t:'PD14 → GPIO_Output (red LED)', n:'Label: LED_RED'},
+                    {t:'PD15 → GPIO_Output (blue LED)', n:'Label: LED_BLUE'},
+                    {t:'PA0 → GPIO_EXTI0 (User button)', n:'Pull-down, Rising edge trigger'},
+                    {t:'Generate Code (Alt+K)'},
+                ]},
+                {label:'Code & test', tasks:[
+                    {t:'Write sequential blink for 4 LEDs (delay 200ms each)'},
+                    {t:'Build project (Ctrl+B) — 0 errors'},
+                    {t:'Flash using Debug (F11) or Run'},
+                    {t:'Verify 4 LEDs blink in correct order'},
+                    {t:'Test User Button PA0 toggles LED'},
+                ]},
+                {label:'Enum mode + LED mapping', tasks:[
+                    {t:'Define enum AppMode_t {CLOCK, POMODORO, MUSIC, SETTINGS}'},
+                    {t:'Write LED_SetMode(AppMode_t mode)', n:'CLOCK=green, POMO=orange, MUSIC=blue, SET=red'},
+                    {t:'Test each mode'},
+                ]},
+            ]
+        },
+        {
+            id:'p2', label:'Phase 2 — OLED SSD1306', color:'#F29D52', bg:'#392A1A', tc:'#FFD9A5',
+            groups:[
+                {label:'Hardware', tasks:[
+                    {t:'Config I2C1: PB6=SCL, PB9=SDA, speed 400kHz (.ioc)', n:'I2C1 shared with CS43L22 (0x94) — different addresses OK'},
+                    {t:'Connect OLED VCC → 3V3 (P1 header on board)', warn:true},
+                    {t:'Connect OLED GND → GND'},
+                    {t:'Connect OLED SDA → PB9', n:'Add 4.7kΩ pull-up to 3.3V if OLED module lacks it'},
+                    {t:'Connect OLED SCL → PB6'},
+                ]},
+                {label:'SSD1306 library', tasks:[
+                    {t:'Download afiskon SSD1306 lib (GitHub: afiskon/stm32-ssd1306)', n:'Files: ssd1306.h, ssd1306.c, fonts.h, fonts.c'},
+                    {t:'Copy to Core/Inc/ and Core/Src/'},
+                    {t:'In ssd1306.h: #define SSD1306_I2C_PORT hi2c1'},
+                    {t:'Include ssd1306.h in main.c'},
+                ]},
+                {label:'OLED test', tasks:[
+                    {t:'Write I2C scanner to confirm address 0x3C or 0x3D'},
+                    {t:'Call SSD1306_Init()'},
+                    {t:'SSD1306_GotoXY(0,0) → SSD1306_Puts("Hello!", &Font_7x10, 1)'},
+                    {t:'SSD1306_UpdateScreen()'},
+                    {t:'Confirm text appears', n:'If blank: check pull-ups, address, wiring'},
+                ]},
+                {label:'Font & drawing utils', tasks:[
+                    {t:'Test Font_7x10 (small), Font_11x18 (medium), Font_16x26 (large)'},
+                    {t:'Write SSD1306_DrawBitmap() if lib missing'},
+                    {t:'Test drawing horizontal/vertical lines (SSD1306_Line)'},
+                ]},
+            ]
+        },
+        {
+            id:'p3', label:'Phase 3 — RTC DS3231', color:'#4F9EFF', bg:'#11233B', tc:'#B8D6FF',
+            groups:[
+                {label:'Hardware', tasks:[
+                    {t:'Config I2C2: PB10=SCL, PB3=SDA (.ioc)', n:'Dedicated I2C2 for RTC, avoid conflict with CS43L22'},
+                    {t:'Connect DS3231 VCC → 3V3'},
+                    {t:'Connect DS3231 GND → GND'},
+                    {t:'Connect DS3231 SDA → PB3'},
+                    {t:'Connect DS3231 SCL → PB10'},
+                    {t:'Insert CR2032 battery into DS3231 module (keep time on power loss)'},
+                ]},
+                {label:'DS3231 driver', tasks:[
+                    {t:'Download or write DS3231 driver (I2C address 0x68 = 0xD0 shifted)'},
+                    {t:'Write DS3231_GetTime(DateTime_t *dt)'},
+                    {t:'Write DS3231_SetTime(DateTime_t *dt)'},
+                    {t:'BCD ↔ decimal conversion helpers', n:'DS3231 stores time in BCD format'},
+                ]},
+                {label:'Test & display', tasks:[
+                    {t:'I2C scan on I2C2 → confirm 0x68'},
+                    {t:'Set initial time with DS3231_SetTime()'},
+                    {t:'Read time and print to UART (USART2, PA2/PA3 → ST-LINK virtual COM)'},
+                    {t:'Display HH:MM:SS on OLED, update every 1 second'},
+                    {t:'Verify no drift after 10 minutes'},
+                ]},
+            ]
+        },
+        {
+            id:'p4', label:'Phase 4 — Encoder & input', color:'#F29D52', bg:'#392B18', tc:'#FFD293',
+            groups:[
+                {label:'TIM1 Encoder mode', tasks:[
+                    {t:'TIM1 → Combined Channels → Encoder Mode (.ioc)'},
+                    {t:'PA8 = TIM1_CH1, PE11 = TIM1_CH2'},
+                    {t:'Prescaler = 0, Counter Period = 65535'},
+                    {t:'Encoder Mode = TI1 and TI2'},
+                    {t:'Generate code'},
+                    {t:'HAL_TIM_Encoder_Start(&htim1, TIM_CHANNEL_ALL)'},
+                ]},
+                {label:'External buttons', tasks:[
+                    {t:'Connect MODE button → PE13 (GPIO_EXTI13)', n:'Short press = change mode, long press = enter settings'},
+                    {t:'Connect CONFIRM button → PE14 (GPIO_EXTI14)', n:'Confirm time adjustment'},
+                    {t:'Connect encoder button (EC11 SW) → PE15 (GPIO_EXTI15)'},
+                    {t:'All buttons: internal/external 10kΩ pull-up, active LOW'},
+                    {t:'Config EXTI falling edge trigger for all 3 buttons'},
+                ]},
+                {label:'Encoder reading logic', tasks:[
+                    {t:'Read TIM1→CNT, store last_count'},
+                    {t:'delta = current - last → determine rotation direction'},
+                    {t:'Handle overflow (counter wrap 65535→0)'},
+                    {t:'Debounce encoder: ignore delta < 2'},
+                ]},
+                {label:'Time adjustment logic', tasks:[
+                    {t:'Long press BTN_MODE → enter CLOCK_SET state'},
+                    {t:'Highlight currently edited field (hour/min/sec) using invert display'},
+                    {t:'Encoder rotation → increase/decrease highlighted field'},
+                    {t:'BTN_CONFIRM → move to next field'},
+                    {t:'After last field → call DS3231_SetTime() → return to CLOCK mode'},
+                    {t:'10s timeout with no action → exit settings without saving'},
+                ]},
+            ]
+        },
+        {
+            id:'p5', label:'Phase 5 — CS43L22 Audio DAC', color:'#25B583', bg:'#0D3026', tc:'#A0E6CC',
+            groups:[
+                {label:'I2S3 config (.ioc)', tasks:[
+                    {t:'I2S3 → Mode = Master Transmit', n:'PC7=MCK, PC10=SCK, PC12=SD, PA4=WS'},
+                    {t:'Audio Frequency = 44100Hz'},
+                    {t:'Data Format = 16 bits'},
+                    {t:'Enable DMA for I2S3 TX (avoid CPU blocking)', n:'DMA1 Stream 5, Circular mode'},
+                    {t:'Enable I2C1 (PB6/PB9) for CS43L22 control — already from Phase 2'},
+                    {t:'PD4 → GPIO_Output, Label: AUDIO_RST (reset CS43L22)'},
+                ]},
+                {label:'BSP CS43L22 driver', tasks:[
+                    {t:'Copy BSP driver from STM32CubeF4 Examples (Drivers/BSP/Components/cs43l22/)'},
+                    {t:'Copy stm32f411e_discovery_audio.c/.h (BSP audio layer)'},
+                    {t:'Include correct header paths in project'},
+                    {t:'Set AUDIO_RST pin (PD4) HIGH before init', n:'CS43L22 needs reset pin toggle to boot'},
+                ]},
+                {label:'Audio output test', tasks:[
+                    {t:'BSP_AUDIO_OUT_Init(OUTPUT_DEVICE_HEADPHONE, 70, AUDIO_FREQUENCY_44K)'},
+                    {t:'Generate sine wave test buffer 440Hz (note A)'},
+                    {t:'BSP_AUDIO_OUT_Play(buffer, size)'},
+                    {t:'Plug headphones into CN6 jack (onboard audio out)', n:'Board has 3.5mm jack'},
+                    {t:'Confirm 440Hz sine tone is audible'},
+                    {t:'Test BSP_AUDIO_OUT_SetVolume(50)'},
+                    {t:'Test BSP_AUDIO_OUT_Pause() / Resume()'},
+                ]},
+            ]
+        },
+        {
+            id:'p6', label:'Phase 6 — Bluetooth Audio', color:'#B77EFF', bg:'#2A1F4A', tc:'#D9C9FF',
+            groups:[
+                {label:'KCX_BT_EMITTER hardware (Receiver mode)', tasks:[
+                    {t:'Buy KCX_BT_EMITTER or A2DP compatible module'},
+                    {t:'Configure module in RECEIVER mode (AT command / jumper)', n:'Receive audio from phone'},
+                    {t:'Connect OUT_L / OUT_R of BT module → LINE_IN of CS43L22 (PA4 area)', n:'Check board schematic for LINE_IN jack CN7'},
+                    {t:'Connect BT module GND → board GND'},
+                    {t:'Power BT module: 3.3V from board or external 5V'},
+                ]},
+                {label:'UART control (optional)', tasks:[
+                    {t:'If module supports AT commands: connect TX/RX → USART1 (PA9/PA10)'},
+                    {t:'Configure USART1 9600 baud (.ioc)'},
+                    {t:'Write BT_SendCmd("AT+NAME=RabbitClock\\r\\n")'},
+                    {t:'Implement BT_Play(), BT_Pause(), BT_Next() if AVRCP supported'},
+                ]},
+                {label:'End-to-end test', tasks:[
+                    {t:'Power module → Bluetooth name appears on phone'},
+                    {t:'Pair phone with module'},
+                    {t:'Switch CS43L22 to LINE_IN source'},
+                    {t:'Play music from phone → listen via board CN6 jack'},
+                    {t:'Verify: no distortion, stable volume'},
+                    {t:'Debug noise: check common GND, add 100µF capacitor on BT module power'},
+                ]},
+            ]
+        },
+        {
+            id:'p7', label:'Phase 7 — Rabbit Animation', color:'#FF6B6B', bg:'#421F2A', tc:'#FFB8C5',
+            groups:[
+                {label:'Sprite design', tasks:[
+                    {t:'Draw rabbit 48×56px using Piskel (piskelapp.com) or Aseprite'},
+                    {t:'IDLE frames: 2 frames — ears down / ears twitch'},
+                    {t:'WORK frames (studying): 3 frames — nodding, holding pen'},
+                    {t:'BREAK frames: 2 frames — relaxing pose'},
+                    {t:'MUSIC frames: 4 frames — dancing, ear wiggle'},
+                    {t:'SETTINGS frames: 2 frames — holding clock, twisting hand'},
+                    {t:'Export each frame as PNG 48×56 black/white'},
+                ]},
+                {label:'Convert to C array', tasks:[
+                    {t:'Use image2cpp (javl.github.io/image2cpp)'},
+                    {t:'Upload each PNG: Horizontal, MSB first, XBM format'},
+                    {t:'Canvas size = 48×56'},
+                    {t:'Copy output to rabbit_sprites.h'},
+                    {t:'Declare: const uint8_t rabbit_idle_0[] = {0x00, ...};'},
+                    {t:'Create pointer array: const uint8_t* idle_frames[] = {rabbit_idle_0, rabbit_idle_1}'},
+                ]},
+                {label:'Animation engine', tasks:[
+                    {t:'Define struct Animation_t {frames, frameCount, currentFrame, frameDuration, lastTick}'},
+                    {t:'Anim_Init(anim, frames, count, duration_ms)'},
+                    {t:'Anim_Update(anim) — use HAL_GetTick() for timing'},
+                    {t:'Anim_Draw(anim, x, y) — calls SSD1306_DrawBitmap'},
+                    {t:'Anim_SwitchTo(anim, new_frames, count) — reset frame 0'},
+                    {t:'Test each animation set individually on OLED'},
+                ]},
+            ]
+        },
+        {
+            id:'p8', label:'Phase 8 — UI Layout & Display', color:'#86C232', bg:'#1F3A1A', tc:'#C5F2A6',
+            groups:[
+                {label:'128×64 layout', tasks:[
+                    {t:'Left region (0–51): rabbit animation 48×56, vertically centered'},
+                    {t:'Divider: vertical line at x=52'},
+                    {t:'Right panel (54–127): info panel 74px wide'},
+                    {t:'Bottom status bar (y=56–63): battery, BT icon, mode name'},
+                ]},
+                {label:'Info panel per mode', tasks:[
+                    {t:'CLOCK: large HH:MM (Font_11x18), small :SS, date/month'},
+                    {t:'POMODORO WORK: "FOCUS" label, MM:SS countdown, session count'},
+                    {t:'POMODORO BREAK: "BREAK" label, MM:SS countdown'},
+                    {t:'MUSIC: "MUSIC" label, volume bar, BT status icon'},
+                    {t:'SETTINGS: highlight edited field (invert), arrow indicator'},
+                ]},
+                {label:'Progress bar (Pomodoro)', tasks:[
+                    {t:'DrawProgressBar(x, y, width, height, percent)'},
+                    {t:'Outline rectangle → filled rectangle proportional to percent'},
+                    {t:'Update progress every second based on remaining time'},
+                ]},
+                {label:'Screen manager', tasks:[
+                    {t:'Screen_Render(AppContext_t *ctx) — called each frame'},
+                    {t:'SSD1306_Clear() → draw rabbit → draw panel → draw statusbar → SSD1306_UpdateScreen()'},
+                    {t:'Target refresh: 10fps (100ms/frame) for smooth animation'},
+                    {t:'Use TIM interval or SysTick flag to trigger render'},
+                ]},
+            ]
+        },
+        {
+            id:'p9', label:'Phase 9 — Pomodoro Timer', color:'#F29D52', bg:'#392B18', tc:'#FFD293',
+            groups:[
+                {label:'State machine', tasks:[
+                    {t:'Enum PomoState_t {POMO_IDLE, POMO_WORK, POMO_SHORT_BREAK, POMO_LONG_BREAK}'},
+                    {t:'Struct Pomodoro_t {state, workMin, breakMin, longBreakMin, sessions, remaining_sec}'},
+                    {t:'Default: work=25min, break=5min, longBreak=15min, longBreak after 4 sessions'},
+                ]},
+                {label:'Countdown timer', tasks:[
+                    {t:'Config TIM2 interrupt every 1 second (Prescaler=9999, Period=9999 at 100MHz)'},
+                    {t:'In callback: if remaining>0 → remaining-- else Pomo_NextState()'},
+                    {t:'Pomo_Start(), Pomo_Pause(), Pomo_Reset()'},
+                    {t:'Pomo_NextState(): WORK→SHORT_BREAK, after 4 sessions→LONG_BREAK'},
+                    {t:'On state change: Anim_SwitchTo() changes rabbit animation'},
+                ]},
+                {label:'Pomodoro time adjustment', tasks:[
+                    {t:'Long press while in POMO_IDLE → POMO_SET state'},
+                    {t:'Encoder adjust workMin (1–60), BTN confirm → adjust breakMin'},
+                    {t:'Save to struct (no flash needed, reset to default on power cycle)'},
+                    {t:'Highlight current value on OLED during edit'},
+                ]},
+            ]
+        },
+        {
+            id:'p10', label:'Phase 10 — Buzzer', color:'#FF6B6B', bg:'#421F1F', tc:'#FFADAD',
+            groups:[
+                {label:'PWM config', tasks:[
+                    {t:'TIM3 CH1 → PWM Generation (.ioc)', n:'PC6 — avoid PD12–15 (LEDs)'},
+                    {t:'Prescaler = 99, Period = 999 → 1kHz frequency at 100MHz'},
+                    {t:'HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1)'},
+                    {t:'Connect passive buzzer between PC6 and GND'},
+                ]},
+                {label:'Beep functions', tasks:[
+                    {t:'Buzzer_Beep(uint16_t freq_hz, uint32_t duration_ms)'},
+                    {t:'Calculate Prescaler/Period from frequency to generate correct note'},
+                    {t:'Buzzer_Pattern(pattern[], len) — play beep sequence'},
+                    {t:'WORK end pattern: 3 short beeps (200ms)'},
+                    {t:'BREAK end pattern: 1 long beep (800ms)'},
+                    {t:'Button confirmation pattern: 1 very short beep (50ms)'},
+                    {t:'Buzzer off completely (duty=0) after beep'},
+                ]},
+            ]
+        },
+        {
+            id:'p11', label:'Phase 11 — Integration & Polish', color:'#A5A9B5', bg:'#262A33', tc:'#E2E4EC',
+            groups:[
+                {label:'App context & main loop', tasks:[
+                    {t:'Define struct AppContext_t {mode, clock, pomodoro, anim, btStatus, volume}'},
+                    {t:'Main loop: ReadInput() → UpdateState() → Screen_Render()'},
+                    {t:'Handle mode switching: BTN_MODE press → increment enum, wrap to 0'},
+                    {t:'On mode change: LED_SetMode() + Anim_SwitchTo() + update info panel'},
+                ]},
+                {label:'Subsystem verification', tasks:[
+                    {t:'OLED shows correct info, no flicker'},
+                    {t:'RTC reads correct time, adjustable'},
+                    {t:'Encoder smooth increment/decrement, no skipping'},
+                    {t:'Rabbit animation runs correctly per mode'},
+                    {t:'Pomodoro countdown accurate seconds'},
+                    {t:'Buzzer plays correct patterns'},
+                    {t:'Bluetooth audio plays music from phone'},
+                    {t:'4 LEDs change color according to mode'},
+                ]},
+                {label:'Common bug fixes', tasks:[
+                    {t:'I2C conflict CS43L22 + OLED: check addresses, add HAL_Delay(1) between transactions'},
+                    {t:'Screen flicker: call SSD1306_UpdateScreen() only once at end of frame'},
+                    {t:'Encoder jitter: increase debounce threshold to 4'},
+                    {t:'Audio click on start/stop: fade volume before mute'},
+                    {t:'TIM2 and TIM3 conflict: ensure no shared clock source'},
+                    {t:'DS3231 drift: enable 32kHz output from DS3231 for better accuracy'},
+                ]},
+                {label:'Final verification', tasks:[
+                    {t:'Run continuously for 1 hour without crash'},
+                    {t:'Pomodoro counts full 25 minutes → buzzer alert → switches to break'},
+                    {t:'Bluetooth auto-reconnects after signal loss'},
+                    {t:'Adjust DS3231 time → saves correctly after power loss'},
+                    {t:'Animation never freezes when switching modes rapidly'},
+                ]},
+            ]
+        },
+    ];
+
+    function countTasks(phase) { 
+        let n = 0; 
+        phase.groups.forEach(g => n += g.tasks.length); 
+        return n; 
+    }
+
+    function buildUI() {
+        const container = document.getElementById('phases');
+        let totalTasks = 0;
+        DATA.forEach(phase => { totalTasks += countTasks(phase); });
+        document.getElementById('s-total').textContent = totalTasks;
+
+        DATA.forEach(phase => {
+            const phaseDiv = document.createElement('div');
+            phaseDiv.className = 'phase';
+            const tasksPerPhase = countTasks(phase);
+
+            const header = document.createElement('div');
+            header.className = 'phase-header';
+            // phase label clean split
+            const phaseShort = phase.label.split('—')[0].trim();
+            const phaseTitleLong = phase.label.split('—')[1]?.trim() || '';
+            header.innerHTML = `
+                <div class="phase-badge" style="background:${phase.bg};color:${phase.tc}">${phaseShort}</div>
+                <div class="phase-title">${phaseTitleLong}</div>
+                <div class="phase-progress" id="prog-${phase.id}">0 / ${tasksPerPhase}</div>
+                <div class="phase-arrow" id="arrow-${phase.id}">▶</div>
+            `;
+
+            const bar = document.createElement('div');
+            bar.className = 'progress-bar-wrap';
+            bar.innerHTML = `<div class="progress-bar-fill" id="bar-${phase.id}" style="width:0%"></div>`;
+
+            const tasksDiv = document.createElement('div');
+            tasksDiv.className = 'tasks';
+            tasksDiv.id = 'tasks-' + phase.id;
+
+            phase.groups.forEach(group => {
+                const grpDiv = document.createElement('div');
+                grpDiv.className = 'task-group';
+                grpDiv.innerHTML = `<div class="task-group-label">${group.label}</div>`;
+                group.tasks.forEach((task, ti) => {
+                    const key = `${phase.id}-${group.label}-${ti}`;
+                    const checked = localStorage.getItem(key) === '1';
+                    const td = document.createElement('div');
+                    td.className = 'task';
+                    const noteHtml = task.n ? `<div class="task-note">💡 ${task.n}</div>` : '';
+                    td.innerHTML = `
+                        <input type="checkbox" id="${key}" ${checked ? 'checked' : ''}>
+                        <label class="task-label${checked ? ' done' : ''}" for="${key}">${task.t}</label>
+                    `;
+                    const cb = td.querySelector('input');
+                    cb.addEventListener('change', function() {
+                        localStorage.setItem(key, this.checked ? '1' : '0');
+                        const lbl = td.querySelector('.task-label');
+                        if (lbl) lbl.classList.toggle('done', this.checked);
+                        updateProgress();
+                    });
+                    grpDiv.appendChild(td);
+                    if (task.n) {
+                        const noteDiv = document.createElement('div');
+                        noteDiv.className = 'task-note';
+                        noteDiv.textContent = `📘 ${task.n}`;
+                        grpDiv.appendChild(noteDiv);
+                    }
+                });
+                tasksDiv.appendChild(grpDiv);
+            });
+
+            header.addEventListener('click', () => {
+                const isOpen = tasksDiv.classList.toggle('open');
+                document.getElementById('arrow-' + phase.id).classList.toggle('open', isOpen);
+            });
+
+            phaseDiv.appendChild(header);
+            phaseDiv.appendChild(bar);
+            phaseDiv.appendChild(tasksDiv);
+            container.appendChild(phaseDiv);
+        });
+        updateProgress();
+    }
+
+    function updateProgress() {
+        let totalDone = 0, totalAll = 0, phasesDone = 0;
+        DATA.forEach(phase => {
+            let pDone = 0, pAll = 0;
+            phase.groups.forEach(g => {
+                g.tasks.forEach((_, ti) => {
+                    const key = `${phase.id}-${g.label}-${ti}`;
+                    pAll++; totalAll++;
+                    if (localStorage.getItem(key) === '1') { pDone++; totalDone++; }
+                });
+            });
+            const pct = pAll > 0 ? Math.round(pDone / pAll * 100) : 0;
+            const progEl = document.getElementById('prog-' + phase.id);
+            const barEl = document.getElementById('bar-' + phase.id);
+            if (progEl) progEl.textContent = `${pDone} / ${pAll}`;
+            if (barEl) barEl.style.width = pct + '%';
+            if (pDone === pAll && pAll > 0) phasesDone++;
+        });
+        document.getElementById('s-done').textContent = totalDone;
+        document.getElementById('s-total').textContent = totalAll;
+        document.getElementById('s-phase').textContent = phasesDone;
+        const overallPercent = totalAll ? Math.round(totalDone / totalAll * 100) : 0;
+        document.getElementById('s-pct').textContent = overallPercent + '%';
+    }
+
+    buildUI();
+</script>
+</body>
+</html>
